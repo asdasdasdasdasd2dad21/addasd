@@ -1,20 +1,46 @@
 -- ESP Code - Save this as esp.lua on GitHub
--- FIX: Get the groupbox and library
+-- FIX: Proper proxy without recursion
 local esp = VisualsESP
 local Library = esp._library or _G.Library
 
--- Create proxy to fix method access
+-- Store original groupbox reference
+local originalEsp = esp
+
+-- Create proxy that correctly handles method access
 local espProxy = {}
 setmetatable(espProxy, {
     __index = function(t, key)
-        if esp[key] then return esp[key] end
-        if Library and Library[key] then return Library[key] end
-        return function() warn("ESP: Method '" .. tostring(key) .. "' not found!") end
+        -- Check if the groupbox has the method
+        local method = originalEsp[key]
+        if type(method) == "function" then
+            return method
+        end
+        
+        -- Check if the library has the method
+        if Library then
+            method = Library[key]
+            if type(method) == "function" then
+                return method
+            end
+        end
+        
+        -- Return a warning function for missing methods
+        return function(...) 
+            warn("ESP: Method '" .. tostring(key) .. "' not found!") 
+            return nil
+        end
     end
 })
+
+-- Set the proxy's metatable to itself to handle any direct property access
+setmetatable(espProxy, {
+    __index = espProxy.__index
+})
+
+-- Replace esp with the proxy
 esp = espProxy
 
--- THE REST OF YOUR 800 LINES OF FANCY ESP CODE GOES BELOW - DO NOT CHANGE ANYTHING ELSE!
+-- THE REST OF YOUR 800+ LINES OF FANCY ESP CODE GOES BELOW - DO NOT CHANGE ANYTHING ELSE!
 
 local Workspace, RunService, Players, CoreGui, Lighting = cloneref(game:GetService("Workspace")), cloneref(game:GetService("RunService")), cloneref(game:GetService("Players")), game:GetService("CoreGui"), cloneref(game:GetService("Lighting"))
 
